@@ -1,8 +1,8 @@
-# TanStack Chat Template
+# ToQua AI
 
 ![TanStack Starter Preview](tanstack-starter-preview.jpg)
 
-A modern chat template built with TanStack Router and Claude AI integration features a clean and responsive interface.
+A personal Claude AI workspace built with TanStack Router and a responsive liquid-glass interface. ToQua AI supports custom instructions, Netlify AI Gateway, and an optional Anthropic API key kept only for the current browser tab.
 
 **⚡ View demo:** [https://tanstack-starter.netlify.app/](https://tanstack-starter.netlify.app/)
 

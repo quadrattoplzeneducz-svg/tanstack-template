@@ -1,20 +1,38 @@
 import { useState } from 'react'
-import { PlusCircle, Trash2 } from 'lucide-react'
+import {
+  Check,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useAppState } from '../store/hooks'
 
 interface SettingsDialogProps {
   isOpen: boolean
   onClose: () => void
+  apiKey: string
+  setApiKey: (value: string) => void
 }
 
-export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
+export function SettingsDialog({
+  isOpen,
+  onClose,
+  apiKey,
+  setApiKey,
+}: SettingsDialogProps) {
   const [promptForm, setPromptForm] = useState({ name: '', content: '' })
   const [isAddingPrompt, setIsAddingPrompt] = useState(false)
+  const [showApiKey, setShowApiKey] = useState(false)
   const { prompts, createPrompt, deletePrompt, setPromptActive } = useAppState()
 
   const handleAddPrompt = () => {
     if (!promptForm.name.trim() || !promptForm.content.trim()) return
-    createPrompt(promptForm.name, promptForm.content)
+    createPrompt(promptForm.name.trim(), promptForm.content.trim())
     setPromptForm({ name: '', content: '' })
     setIsAddingPrompt(false)
   }
@@ -28,121 +46,123 @@ export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={(e) => {
-      if (e.target === e.currentTarget) handleClose()
-    }}>
-      <div className="bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-semibold text-white">Settings</h2>
-            <button
-              onClick={handleClose}
-              className="text-gray-400 hover:text-white focus:outline-none"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+    <div
+      className="dialog-backdrop"
+      onClick={(event) => event.target === event.currentTarget && handleClose()}
+    >
+      <section className="settings-dialog" onClick={(event) => event.stopPropagation()}>
+        <div className="dialog-header">
+          <div>
+            <span className="eyebrow"><Sparkles className="w-3.5 h-3.5" /> Studio ToQua</span>
+            <h2>Nastavení AI</h2>
+            <p>Dejte ToQua vlastní styl, znalosti a přístup.</p>
           </div>
-          
-          <div className="space-y-6">
-            {/* Prompts Management */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between mb-4">
-                <label className="block text-sm font-medium text-white">
-                  System Prompts
-                </label>
-                <button
-                  onClick={() => setIsAddingPrompt(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-gradient-to-r from-orange-500 to-red-600 rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  Add Prompt
-                </button>
-              </div>
+          <button onClick={handleClose} className="dialog-close" aria-label="Zavřít nastavení">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-              {isAddingPrompt && (
-                <div className="p-3 mb-4 space-y-3 rounded-lg bg-gray-700/50">
-                  <input
-                    type="text"
-                    value={promptForm.name}
-                    onChange={(e) => setPromptForm(prev => ({ ...prev, name: e.target.value }))}
-                    placeholder="Prompt name..."
-                    className="w-full px-3 py-2 text-sm text-white bg-gray-700 border border-gray-600 rounded-lg focus:border-orange-500 focus:ring-1 focus:ring-orange-500"
-                  />
-                  <textarea
-                    value={promptForm.content}
-                    onChange={(e) => setPromptForm(prev => ({ ...prev, content: e.target.value }))}
-                    placeholder="Enter prompt content..."
-                    className="w-full h-32 px-3 py-2 text-sm text-white bg-gray-700 border border-gray-600 rounded-lg focus:border-orange-500 focus:ring-1 focus:ring-orange-500"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => setIsAddingPrompt(false)}
-                      className="px-3 py-1.5 text-sm font-medium text-gray-300 hover:text-white focus:outline-none"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleAddPrompt}
-                      className="px-3 py-1.5 text-sm font-medium text-white bg-gradient-to-r from-orange-500 to-red-600 rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    >
-                      Save Prompt
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                {prompts.map((prompt) => (
-                  <div key={prompt.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-700/50">
-                    <div className="flex-1 min-w-0 mr-4">
-                      <h4 className="text-sm font-medium text-white truncate">{prompt.name}</h4>
-                      <p className="text-xs text-gray-400 truncate">{prompt.content}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          className="sr-only peer"
-                          checked={prompt.is_active}
-                          onChange={() => setPromptActive(prompt.id, !prompt.is_active)}
-                        />
-                        <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
-                      </label>
-                      <button
-                        onClick={() => deletePrompt(prompt.id)}
-                        className="p-1 text-gray-400 hover:text-red-500"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+        <div className="settings-grid">
+          <div className="settings-section">
+            <div className="section-heading">
+              <span className="section-icon"><KeyRound className="w-4 h-4" /></span>
+              <div>
+                <h3>Vlastní Anthropic API klíč</h3>
+                <p>Volitelné — bez něj se použije Netlify AI Gateway.</p>
               </div>
-              <p className="text-xs text-gray-400">
-                Create and manage custom system prompts. Only one prompt can be active at a time.
-              </p>
             </div>
 
+            <label className="field-label" htmlFor="api-key">API klíč</label>
+            <div className="secret-field">
+              <input
+                id="api-key"
+                type={showApiKey ? 'text' : 'password'}
+                value={apiKey}
+                onChange={(event) => setApiKey(event.target.value)}
+                placeholder="sk-ant-…"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey((value) => !value)}
+                aria-label={showApiKey ? 'Skrýt API klíč' : 'Zobrazit API klíč'}
+              >
+                {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <div className="security-note">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Klíč zůstává jen v této kartě prohlížeče a po jejím zavření se smaže.</span>
+            </div>
           </div>
 
-          <div className="flex justify-end gap-3 mt-6">
-            <button
-              onClick={handleClose}
-              className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white focus:outline-none"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleClose}
-              className="px-4 py-2 text-sm font-medium text-white rounded-lg bg-gradient-to-r from-orange-500 to-red-600 hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-orange-500"
-            >
-              Close
-            </button>
+          <div className="settings-section prompts-section">
+            <div className="section-heading section-heading-actions">
+              <div className="section-heading-copy">
+                <span className="section-icon"><Sparkles className="w-4 h-4" /></span>
+                <div>
+                  <h3>Vlastní instrukce</h3>
+                  <p>Určete roli, tón a pravidla odpovědí.</p>
+                </div>
+              </div>
+              <button className="secondary-button" onClick={() => setIsAddingPrompt(true)}>
+                <Plus className="w-4 h-4" /> Přidat
+              </button>
+            </div>
+
+            {isAddingPrompt && (
+              <div className="prompt-editor">
+                <input
+                  type="text"
+                  value={promptForm.name}
+                  onChange={(event) => setPromptForm((value) => ({ ...value, name: event.target.value }))}
+                  placeholder="Např. Můj kreativní parťák"
+                  aria-label="Název instrukce"
+                />
+                <textarea
+                  value={promptForm.content}
+                  onChange={(event) => setPromptForm((value) => ({ ...value, content: event.target.value }))}
+                  placeholder="Odpovídej česky, stručně a vždy nabídni konkrétní další krok…"
+                  aria-label="Obsah instrukce"
+                />
+                <div className="editor-actions">
+                  <button className="text-button" onClick={() => setIsAddingPrompt(false)}>Zrušit</button>
+                  <button className="primary-button" onClick={handleAddPrompt}>
+                    <Check className="w-4 h-4" /> Uložit a zapnout
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="prompt-list">
+              {prompts.length === 0 && !isAddingPrompt ? (
+                <button className="empty-prompt" onClick={() => setIsAddingPrompt(true)}>
+                  <span className="empty-prompt-icon"><Plus className="w-5 h-5" /></span>
+                  <span><strong>Přidejte první instrukci</strong><small>ToQua se přizpůsobí vašemu způsobu práce.</small></span>
+                </button>
+              ) : prompts.map((prompt) => (
+                <article className={`prompt-card ${prompt.is_active ? 'is-active' : ''}`} key={prompt.id}>
+                  <button
+                    className="prompt-main"
+                    onClick={() => setPromptActive(prompt.id, !prompt.is_active)}
+                  >
+                    <span className="prompt-check">{prompt.is_active && <Check className="w-3.5 h-3.5" />}</span>
+                    <span><strong>{prompt.name}</strong><small>{prompt.content}</small></span>
+                  </button>
+                  <button
+                    className="delete-button"
+                    onClick={() => deletePrompt(prompt.id)}
+                    aria-label={`Smazat instrukci ${prompt.name}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </article>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   )
-} 
+}

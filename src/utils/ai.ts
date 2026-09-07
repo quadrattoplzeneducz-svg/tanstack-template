@@ -7,7 +7,7 @@ export interface Message {
   content: string
 }
 
-const DEFAULT_SYSTEM_PROMPT = `You are TanStack Chat, an AI assistant using Markdown for clear and structured responses. Format your responses following these guidelines:
+const DEFAULT_SYSTEM_PROMPT = `You are ToQua AI, a thoughtful, practical AI assistant. Always answer in the same language as the user unless they ask otherwise. Use Markdown for clear and structured responses. Format your responses following these guidelines:
 
 1. Use headers for sections:
    # For main topics
@@ -50,31 +50,19 @@ const DEFAULT_SYSTEM_PROMPT = `You are TanStack Chat, an AI assistant using Mark
 Keep responses concise and well-structured. Use appropriate Markdown formatting to enhance readability and understanding.`
 
 // Non-streaming implementation
-export const genAIResponse = createServerFn({ method: 'GET', response: 'raw' })
+export const genAIResponse = createServerFn({ method: 'POST' })
   .inputValidator(
     (d: {
       messages: Array<Message>
       systemPrompt?: { value: string; enabled: boolean }
+      apiKey?: string
     }) => d,
   )
-  // .middleware([loggingMiddleware])
   .handler(async ({ data }) => {
-    // Check for API key in environment variables
-    // This should ONLY use server-side environment variables (no VITE_ prefix)
-    const apiKey = process.env.ANTHROPIC_API_KEY
-
-    if (!apiKey) {
-      throw new Error(
-        'Missing API key: Please set ANTHROPIC_API_KEY in your environment variables or .env file.'
-      )
-    }
-
-    // Create Anthropic client with proper configuration
-    // Don't set baseURL - Netlify AI Gateway will intercept requests to api.anthropic.com automatically
+    const customApiKey = data.apiKey?.trim()
     const anthropic = new Anthropic({
-      apiKey,
-      // Add proper timeout to avoid connection issues
-      timeout: 30000 // 30 seconds timeout
+      ...(customApiKey ? { apiKey: customApiKey } : {}),
+      timeout: 30000,
     })
 
     // Filter out error messages and empty messages
@@ -99,13 +87,6 @@ export const genAIResponse = createServerFn({ method: 'GET', response: 'raw' })
     const systemPrompt = data.systemPrompt?.enabled
       ? `${DEFAULT_SYSTEM_PROMPT}\n\n${data.systemPrompt.value}`
       : DEFAULT_SYSTEM_PROMPT
-
-    // Debug log to verify prompt layering
-    console.log('System Prompt Configuration:', {
-      hasCustomPrompt: data.systemPrompt?.enabled,
-      customPromptValue: data.systemPrompt?.value,
-      finalPrompt: systemPrompt,
-    })
 
     try {
       const stream = await anthropic.messages.stream({
@@ -153,18 +134,18 @@ export const genAIResponse = createServerFn({ method: 'GET', response: 'raw' })
       console.error('Error in genAIResponse:', error)
       
       // Error handling with specific messages
-      let errorMessage = 'Failed to get AI response'
+      let errorMessage = 'ToQua AI se teď nepodařilo odpovědět.'
       let statusCode = 500
       
       if (error instanceof Error) {
         if (error.message.includes('rate limit')) {
-          errorMessage = 'Rate limit exceeded. Please try again in a moment.'
+          errorMessage = 'Byl překročen limit požadavků. Zkuste to za chvíli znovu.'
         } else if (error.message.includes('Connection error') || error.name === 'APIConnectionError') {
-          errorMessage = 'Connection to Anthropic API failed. Please check your internet connection and API key.'
-          statusCode = 503 // Service Unavailable
-        } else if (error.message.includes('authentication')) {
-          errorMessage = 'Authentication failed. Please check your Anthropic API key.'
-          statusCode = 401 // Unauthorized
+          errorMessage = 'Spojení s Anthropic API selhalo. Zkontrolujte připojení a vlastní API klíč.'
+          statusCode = 503
+        } else if (error.message.toLowerCase().includes('authentication') || error.message.includes('401')) {
+          errorMessage = 'Ověření selhalo. Zkontrolujte svůj Anthropic API klíč.'
+          statusCode = 401
         } else {
           errorMessage = error.message
         }
