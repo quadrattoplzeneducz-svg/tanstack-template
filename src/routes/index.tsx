@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { Settings } from 'lucide-react'
+import { Settings, Sparkles } from 'lucide-react'
 import {
   SettingsDialog,
   ChatMessage,
@@ -38,6 +38,21 @@ function Home() {
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const [pendingMessage, setPendingMessage] = useState<Message | null>(null)
   const [error, setError] = useState<string | null>(null);
+  const [apiKey, setApiKey] = useState('')
+
+  useEffect(() => {
+    const savedKey = window.sessionStorage.getItem('toqua-anthropic-key')
+    if (savedKey) setApiKey(savedKey)
+  }, [])
+
+  const updateApiKey = useCallback((value: string) => {
+    setApiKey(value)
+    if (value.trim()) {
+      window.sessionStorage.setItem('toqua-anthropic-key', value)
+    } else {
+      window.sessionStorage.removeItem('toqua-anthropic-key')
+    }
+  }, [])
 
   const scrollToBottom = useCallback((smooth: boolean = false) => {
     if (messagesContainerRef.current) {
@@ -84,8 +99,14 @@ function Home() {
         data: {
           messages: [...messages, userMessage],
           systemPrompt,
+          apiKey: apiKey || undefined,
         },
       })
+
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { error?: string } | null
+        throw new Error(payload?.error || 'ToQua AI se teď nepodařilo odpovědět.')
+      }
 
       const reader = response.body?.getReader()
       if (!reader) {
@@ -179,7 +200,6 @@ function Home() {
       setPendingMessage(null)
       if (newMessage.content.trim()) {
         // Add AI message to Convex
-        console.log('Adding AI response to conversation:', conversationId)
         await addMessage(conversationId, newMessage)
       }
     } catch (error) {
@@ -188,11 +208,11 @@ function Home() {
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant' as const,
-        content: 'Sorry, I encountered an error generating a response. Please set the required API keys in your environment variables.',
+        content: 'Omlouvám se, odpověď se nepodařilo vytvořit. Zkontrolujte připojení nebo vlastní API klíč v nastavení.',
       }
       await addMessage(conversationId, errorMessage)
     }
-  }, [messages, getActivePrompt, addMessage]);
+  }, [messages, getActivePrompt, addMessage, apiKey]);
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
@@ -218,16 +238,13 @@ function Home() {
       // If no current conversation, create one in Convex first
       if (!conversationId) {
         try {
-          console.log('Creating new Convex conversation with title:', conversationTitle)
           // Create a new conversation with our title
           const convexId = await createNewConversation(conversationTitle)
           
           if (convexId) {
-            console.log('Successfully created Convex conversation with ID:', convexId)
             conversationId = convexId
             
             // Add user message directly to Convex
-            console.log('Adding user message to Convex conversation:', userMessage.content)
             await addMessage(conversationId, userMessage)
           } else {
             console.warn('Failed to create Convex conversation, falling back to local')
@@ -251,7 +268,6 @@ function Home() {
         }
       } else {
         // We already have a conversation ID, add message directly to Convex
-        console.log('Adding user message to existing conversation:', conversationId)
         await addMessage(conversationId, userMessage)
       }
       
@@ -295,12 +311,16 @@ function Home() {
   }, [updateConversationTitle]);
 
   return (
-    <div className="relative flex h-screen bg-gray-900">
+    <div className="app-shell">
+      <div className="ambient-orb ambient-orb-one" />
+      <div className="ambient-orb ambient-orb-two" />
+      <div className="ambient-grid" />
       {/* Settings Button */}
-      <div className="absolute z-50 top-5 right-5">
+      <div className="settings-trigger-wrap">
         <button
           onClick={() => setIsSettingsOpen(true)}
-          className="flex items-center justify-center w-10 h-10 text-white transition-opacity rounded-full bg-gradient-to-r from-orange-500 to-red-600 hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-orange-500"
+          className="glass-icon-button"
+          aria-label="Otevřít nastavení"
         >
           <Settings className="w-5 h-5" />
         </button>
@@ -321,19 +341,23 @@ function Home() {
       />
 
       {/* Main Content */}
-      <div className="flex flex-col flex-1">
+      <main className="main-panel">
+        <header className="mobile-brand">
+          <span className="brand-mark"><Sparkles className="w-4 h-4" /></span>
+          <span>ToQua <strong>AI</strong></span>
+        </header>
         <TopBanner />
         {error && (
-          <p className="w-full max-w-3xl p-4 mx-auto font-bold text-orange-500">{error}</p>
+          <p className="error-toast">{error}</p>
         )}
         {currentConversationId ? (
           <>
             {/* Messages */}
             <div
               ref={messagesContainerRef}
-              className="flex-1 pb-24 overflow-y-auto messages-container"
+              className="messages-container"
             >
-              <div className="w-full max-w-3xl px-4 mx-auto">
+              <div className="messages-inner">
                 {[...messages, pendingMessage]
                   .filter((message): message is Message => message !== null)
                   .map((message) => (
@@ -363,12 +387,14 @@ function Home() {
             isLoading={isLoading}
           />
         )}
-      </div>
+      </main>
 
       {/* Settings Dialog */}
       <SettingsDialog
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
+        apiKey={apiKey}
+        setApiKey={updateApiKey}
       />
     </div>
   )
